@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Store Performance Tracker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f7f8fa;
+    --card: #ffffff;
+    --border: #e4e7ec;
+    --border2: #d0d5dd;
+    --text: #101828;
+    --text2: #475467;
+    --text3: #98a2b3;
+    --blue: #1570ef;
+    --blue-light: #eff4ff;
+    --blue-mid: #b2ccff;
+    --green: #17b26a;
+    --green-light: #ecfdf3;
+    --amber: #dc6803;
+    --amber-light: #fffaeb;
+    --red: #d92d20;
+    --red-light: #fef3f2;
+    --radius: 10px;
+    --radius-sm: 7px;
+    --shadow: 0 1px 3px rgba(16,24,40,0.08), 0 1px 2px rgba(16,24,40,0.06);
+  }
+  body { font-family: 'Segoe UI', 'Arial', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; min-height: 100vh; }
+  
+  /* HEADER */
+  .top-bar { background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 60px; position: sticky; top: 0; z-index: 100; }
+  .top-bar-left { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 32px; height: 32px; background: var(--blue); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .logo svg { width: 18px; height: 18px; fill: white; }
+  .app-title { font-size: 16px; font-weight: 600; color: var(--text); }
+  .app-sub { font-size: 12px; color: var(--text2); }
+  .top-bar-right { display: flex; align-items: center; gap: 10px; }
+  .sync-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); }
+  .sync-dot.synced { background: var(--green); }
+  .sync-dot.syncing { background: var(--amber); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* LAYOUT */
+  .page { max-width: 1200px; margin: 0 auto; padding: 24px 20px; }
+  
+  /* META ROW */
+  .meta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; align-items: flex-end; }
+  .meta-field { display: flex; flex-direction: column; gap: 5px; }
+  .meta-field label { font-size: 12px; font-weight: 500; color: var(--text2); }
+  .meta-field input, .meta-field select {
+    border: 1px solid var(--border2); border-radius: var(--radius-sm);
+    padding: 7px 11px; font-size: 13px; background: #fff; color: var(--text);
+    outline: none; font-family: inherit; transition: border .15s, box-shadow .15s;
+  }
+  .meta-field input:focus, .meta-field select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #d1e9ff; }
+  .save-btn {
+    background: var(--blue); color: white; border: none; border-radius: var(--radius-sm);
+    padding: 8px 20px; font-size: 13px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; font-family: inherit;
+    transition: background .15s, transform .1s; align-self: flex-end;
+  }
+  .save-btn:hover { background: #0e5fd8; }
+  .save-btn:active { transform: scale(.97); }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; margin-bottom: 20px; width: fit-content; }
+  .tab { padding: 7px 18px; border: none; background: transparent; border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; color: var(--text2); font-family: inherit; transition: all .15s; }
+  .tab.active { background: var(--blue); color: #fff; }
+
+  /* SECTION TITLE */
+  .sec-title { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 12px; }
+
+  /* KPI CARDS */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .kpi-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+  .kpi-icon { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; font-size: 16px; }
+  .kpi-label { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+  .kpi-val { font-size: 22px; font-weight: 700; color: var(--text); line-height: 1; }
+  .kpi-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .kpi-bar { height: 3px; background: var(--border); border-radius: 2px; margin-top: 10px; }
+  .kpi-fill { height: 3px; border-radius: 2px; transition: width .5s ease; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px; margin-top: 6px; }
+  .pill-green { background: var(--green-light); color: #027a48; }
+  .pill-amber { background: var(--amber-light); color: #b54708; }
+  .pill-red { background: var(--red-light); color: #b42318; }
+  .pill-gray { background: #f2f4f7; color: var(--text2); }
+
+  /* TABLES */
+  .table-wrap { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); margin-bottom: 24px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 600px; }
+  thead th { background: #f9fafb; font-size: 11px; font-weight: 600; color: var(--text2); padding: 10px 14px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tbody td { padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: #fafafa; }
+  .td-metric { font-weight: 500; white-space: nowrap; font-size: 13px; }
+
+  /* INPUTS IN TABLE */
+  .cell-input {
+    border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px;
+    font-size: 13px; background: #fafafa; color: var(--text); text-align: center;
+    width: 80px; outline: none; font-family: inherit; transition: all .15s;
+  }
+  .cell-input:focus { border-color: var(--blue); background: #fff; box-shadow: 0 0 0 2px #d1e9ff; width: 90px; }
+  .cell-input.wide { width: 120px; }
+  .cell-input.wide:focus { width: 130px; }
+
+  /* PROGRESS IN TABLE */
+  .prog-wrap { display: flex; align-items: center; gap: 8px; }
+  .prog-bar { flex: 1; height: 5px; background: var(--border); border-radius: 3px; min-width: 50px; }
+  .prog-fill { height: 5px; border-radius: 3px; transition: width .4s ease; }
+  .prog-pct { font-size: 11px; color: var(--text2); min-width: 30px; text-align: left; }
+
+  /* EMPLOYEE AVATAR */
+  .emp-cell { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+
+  /* SHIFT CARDS */
+  .shift-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .shift-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+  .shift-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .shift-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .shift-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .shift-resp { border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; font-size: 12px; width: 100%; outline: none; font-family: inherit; background: #fafafa; color: var(--text); margin-bottom: 12px; }
+  .shift-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .shift-table th { color: var(--text2); padding: 5px 8px; text-align: right; font-weight: 600; border-bottom: 1px solid var(--border); background: #f9fafb; font-size: 11px; }
+  .shift-table td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); }
+  .shift-table tr:last-child td { border-bottom: none; }
+  .shift-inp { border: 1px solid var(--border); border-radius: 5px; padding: 4px 6px; font-size: 12px; background: #fafafa; color: var(--text); text-align: center; width: 70px; outline: none; font-family: inherit; }
+  .shift-inp:focus { border-color: var(--blue); background: #fff; }
+
+  /* ACTION TABLE */
+  .act-input { border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 12px; background: #fafafa; color: var(--text); width: 100%; outline: none; font-family: inherit; }
+  .act-input:focus { border-color: var(--blue); background: #fff; }
+  .add-row-btn { background: #fff; border: 1px dashed var(--border2); border-radius: 7px; padding: 8px 16px; font-size: 12px; cursor: pointer; color: var(--text2); font-family: inherit; margin-top: 10px; width: 100%; transition: all .15s; }
+  .add-row-btn:hover { background: var(--blue-light); border-color: var(--blue-mid); color: var(--blue); }
+
+  /* HISTORY TABLE */
+  .hist-badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(60px); background: #101828; color: #fff; font-size: 13px; padding: 10px 20px; border-radius: 8px; opacity: 0; transition: all .3s; z-index: 999; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* PANEL */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* HISTORY */
+  .hist-filters { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .hist-filter { border: 1px solid var(--border2); border-radius: 7px; padding: 6px 11px; font-size: 12px; background: #fff; color: var(--text2); outline: none; font-family: inherit; }
+
+  @media (max-width: 640px) {
+    .shift-grid { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .top-bar { padding: 0 14px; }
+    .page { padding: 16px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="top-bar">
+  <div class="top-bar-left">
+    <div class="logo">
+      <svg viewBox="0 0 24 24"><path d="M3 3h18v4H3zm0 6h12v4H3zm0 6h18v4H3z"/></svg>
+    </div>
+    <div>
+      <div class="app-title">Store Performance Tracker</div>
+      <div class="app-sub">متابعة أداء المتجر</div>
+    </div>
+  </div>
+  <div class="top-bar-right">
+    <div class="sync-status">
+      <div class="sync-dot" id="sync-dot"></div>
+      <span id="sync-text">غير متصل</span>
+    </div>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- META -->
+  <div class="meta-row">
+    <div class="meta-field">
+      <label>التاريخ</label>
+      <input type="date" id="f-date">
+    </div>
+    <div class="meta-field">
+      <label>مدير الوردية</label>
+      <input type="text" id="f-manager" placeholder="اسم المدير" style="width:160px">
+    </div>
+    <div class="meta-field">
+      <label>الوردية</label>
+      <select id="f-shift">
+        <option>الوردية الأولى</option>
+        <option>الوردية الثانية</option>
+        <option>وردية الإغلاق</option>
+      </select>
+    </div>
+    <button class="save-btn" onclick="saveAll()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      حفظ في Google Sheets
+    </button>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('daily',this)">يومي</button>
+    <button class="tab" onclick="switchTab('monthly',this)">شهري</button>
+    <button class="tab" onclick="switchTab('history',this)">السجل</button>
+  </div>
+
+  <!-- ===== DAILY PANEL ===== -->
+  <div id="panel-daily" class="panel active">
+
+    <!-- KPI CARDS -->
+    <div class="sec-title">نظرة عامة</div>
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <!-- STORE SUMMARY TABLE -->
+    <div class="sec-title">ملخص المتجر — إدخال البيانات</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>المقياس</th>
+            <th>الهدف</th>
+            <th>الفعلي</th>
+            <th>المتبقي</th>
+            <th>نسبة الإنجاز</th>
+            <th>ملاحظات</th>
+          </tr>
+        </thead>
+        <tbody id="store-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- INDIVIDUAL PERFORMANCE TABLE -->
+    <div class="sec-title">أداء الموظفين</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>الموظف</th>
+            <th>هدف المبيعات</th>
+            <th>الفعلي</th>
+            <th>المتبقي</th>
+            <th>UPT</th>
+            <th>XNo</th>
+            <th>المكالمات</th>
+            <th>الاستبيانات</th>
+            <th>Flavour Innovation</th>
+            <th>Podcasting</th>
+          </tr>
+        </thead>
+        <tbody id="emp-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- SHIFT TRACKING -->
+    <div class="sec-title">متابعة الورديات</div>
+    <div class="shift-grid">
+      <div class="shift-card">
+        <div class="shift-head">
+          <div class="shift-dot" style="background:#dc6803"></div>
+          <div class="shift-title">الوردية الثانية</div>
+        </div>
+        <input class="shift-resp" id="s2-resp" placeholder="المسؤول...">
+        <table class="shift-table">
+          <thead><tr><th>الوقت</th><th>الكمية</th><th>المبيعات (SAR)</th><th>ملاحظات</th></tr></thead>
+          <tbody id="shift2-tbody">
+            <tr><td style="font-weight:500;font-size:12px">2AM</td><td><input class="shift-inp" type="number" placeholder="—" id="s2-2am-qty"></td><td><input class="shift-inp" type="number" placeholder="—" id="s2-2am-val"></td><td><input class="shift-inp" type="text" placeholder="—" id="s2-2am-note" style="width:85px"></td></tr>
+            <tr><td style="font-weight:500;font-size:12px">4AM</td><td><input class="shift-inp" type="number" placeholder="—" id="s2-4am-qty"></td><td><input class="shift-inp" type="number" placeholder="—" id="s2-4am-val"></td><td><input class="shift-inp" type="text" placeholder="—" id="s2-4am-note" style="width:85px"></td></tr>
+            <tr><td style="font-weight:500;font-size:12px">6AM</td><td><input class="shift-inp" type="number" placeholder="—" id="s2-6am-qty"></td><td><input class="shift-inp" type="number" placeholder="—" id="s2-6am-val"></td><td><input class="shift-inp" type="text" placeholder="—" id="s2-6am-note" style="width:85px"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="shift-card">
+        <div class="shift-head">
+          <div class="shift-dot" style="background:#1570ef"></div>
+          <div class="shift-title">وردية الإغلاق</div>
+        </div>
+        <input class="shift-resp" id="sc-resp" placeholder="المسؤول...">
+        <table class="shift-table">
+          <thead><tr><th>الوقت</th><th>الكمية المباعة</th><th>المتبقي P/D</th><th>المبيعات (SAR)</th></tr></thead>
+          <tbody>
+            <tr><td style="font-weight:500;font-size:12px">2AM</td><td><input class="shift-inp" type="number" placeholder="—" id="sc-2am-qty"></td><td><input class="shift-inp" type="number" placeholder="—" id="sc-2am-rem"></td><td><input class="shift-inp" type="number" placeholder="—" id="sc-2am-val"></td></tr>
+            <tr><td style="font-weight:500;font-size:12px">4AM</td><td><input class="shift-inp" type="number" placeholder="—" id="sc-4am-qty"></td><td><input class="shift-inp" type="number" placeholder="—" id="sc-4am-rem"></td><td><input class="shift-inp" type="number" placeholder="—" id="sc-4am-val"></td></tr>
+            <tr><td style="font-weight:500;font-size:12px">6AM</td><td><input class="shift-inp" type="number" placeholder="—" id="sc-6am-qty"></td><td><input class="shift-inp" type="number" placeholder="—" id="sc-6am-rem"></td><td><input class="shift-inp" type="number" placeholder="—" id="sc-6am-val"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ACTION PLAN -->
+    <div class="sec-title">خطة العمل</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width:50%">الإجراء</th><th style="width:25%">المسؤول</th><th style="width:25%">الموعد النهائي</th></tr></thead>
+        <tbody id="action-tbody">
+          <tr><td><input class="act-input" placeholder="أضف إجراءً..."></td><td><input class="act-input" placeholder="المسؤول"></td><td><input class="act-input" type="date"></td></tr>
+          <tr><td><input class="act-input" placeholder="أضف إجراءً..."></td><td><input class="act-input" placeholder="المسؤول"></td><td><input class="act-input" type="date"></td></tr>
+          <tr><td><input class="act-input" placeholder="أضف إجراءً..."></td><td><input class="act-input" placeholder="المسؤول"></td><td><input class="act-input" type="date"></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <button class="add-row-btn" onclick="addAction()">+ إضافة إجراء جديد</button>
+
+  </div>
+
+  <!-- ===== MONTHLY PANEL ===== -->
+  <div id="panel-monthly" class="panel">
+    <div class="sec-title">أهداف الشهر</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>المقياس</th><th>الهدف الشهري</th><th>المحقق</th><th>المتبقي</th><th>نسبة الإنجاز</th></tr>
+        </thead>
+        <tbody id="monthly-store-tbody"></tbody>
+      </table>
+    </div>
+    <div class="sec-title">أداء الموظفين — الشهر</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>الموظف</th><th>هدف الشهر</th><th>المحقق</th><th>نسبة الإنجاز</th><th>UPT</th><th>المكالمات</th><th>الاستبيانات</th></tr>
+        </thead>
+        <tbody id="monthly-emp-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== HISTORY PANEL ===== -->
+  <div id="panel-history" class="panel">
+    <div class="hist-filters">
+      <input class="hist-filter" type="month" id="hist-month">
+      <select class="hist-filter" id="hist-shift-filter">
+        <option value="">كل الورديات</option>
+        <option>الوردية الأولى</option>
+        <option>الوردية الثانية</option>
+        <option>وردية الإغلاق</option>
+      </select>
+      <button class="save-btn" style="padding:6px 14px;font-size:12px" onclick="loadHistory()">🔄 تحديث</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>التاريخ</th><th>الوردية</th><th>المدير</th><th>المبيعات</th><th>الكمية</th><th>التجارب</th><th>المكالمات</th><th>الاستبيانات</th></tr>
+        </thead>
+        <tbody id="history-tbody">
+          <tr><td colspan="8" style="text-align:center;color:var(--text3);padding:30px">اضغط تحديث لتحميل السجل</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyn6Nf7fcq97ksniPsIIxDJLi0DIynASYAZyOBbtVA5lLH0es_Pnp2UdCQa-Hq7_o6z/exec';
+
+const storeMetrics = [
+  { label: 'إجمالي الكمية المباعة', key: 'qty', icon: '📦', color: '#1570ef', bg: '#eff4ff' },
+  { label: 'قيمة المبيعات (SAR)', key: 'sales', icon: '💰', color: '#17b26a', bg: '#ecfdf3' },
+  { label: 'إجراء التجارب (XP)', key: 'exp', icon: '⭐', color: '#7839ee', bg: '#f4f3ff' },
+  { label: 'المكالمات', key: 'calls', icon: '📞', color: '#dc6803', bg: '#fffaeb' },
+  { label: 'استبيانات التجارب', key: 'surveys', icon: '📋', color: '#1570ef', bg: '#eff4ff' },
+  { label: 'Flavour Innovation', key: 'flavour', icon: '✨', color: '#c11574', bg: '#fdf2fa' },
+  { label: 'Podcasting', key: 'podcast', icon: '🎙️', color: '#dc6803', bg: '#fffaeb' },
+  { label: 'الزوار (Footfall)', key: 'footfall', icon: '👥', color: '#1570ef', bg: '#eff4ff' },
+  { label: 'معدل التحويل %', key: 'cvr', icon: '📈', color: '#17b26a', bg: '#ecfdf3' },
+  { label: 'متوسط الفاتورة ATV', key: 'atv', icon: '🧾', color: '#dc6803', bg: '#fffaeb' },
+  { label: 'وحدات/فاتورة UPT', key: 'upt', icon: '🔢', color: '#7839ee', bg: '#f4f3ff' },
+];
+
+const employees = [
+  { name: 'Fahad Aloabid', bg: '#eff4ff', color: '#1570ef' },
+  { name: 'Eman Kariri', bg: '#ecfdf3', color: '#027a48' },
+  { name: 'Meelda Alrashidi', bg: '#fffaeb', color: '#b54708' },
+  { name: 'Nour Alsaleh', bg: '#fdf2fa', color: '#c11574' },
+  { name: 'Abdualrahman Bader', bg: '#f4f3ff', color: '#5925dc' },
+  { name: 'Sarah AlHariri', bg: '#ecfdf3', color: '#027a48' },
+  { name: 'Labibah Almhed', bg: '#fef3f2', color: '#b42318' },
+  { name: 'Soud Murair', bg: '#eff4ff', color: '#1570ef' },
+];
+
+const storeData = {};
+storeMetrics.forEach(m => { storeData[m.key] = { target: '', actual: '', note: '' }; });
+const empData = {};
+employees.forEach(e => { empData[e.name] = { target:'', actual:'', upt:'', xno:'', calls:'', surveys:'', flavour:'', podcast:'' }; });
+
+function initials(name) {
+  return name.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+}
+function num(v) { const n = parseFloat(v); return isNaN(n) ? null : n; }
+function rem(t, a) {
+  const tn = num(t), an = num(a);
+  if (tn === null || an === null) return '—';
+  const r = tn - an;
+  return r <= 0 ? '✓ مكتمل' : r.toLocaleString();
+}
+function pct(t, a) {
+  const tn = num(t), an = num(a);
+  if (!tn || an === null) return 0;
+  return Math.min(100, Math.round((an / tn) * 100));
+}
+function pillClass(p) {
+  if (p >= 80) return 'pill-green';
+  if (p >= 50) return 'pill-amber';
+  if (p > 0) return 'pill-red';
+  return 'pill-gray';
+}
+function fillColor(p) {
+  if (p >= 80) return '#17b26a';
+  if (p >= 50) return '#dc6803';
+  return '#d92d20';
+}
+
+function renderKPI() {
+  const g = document.getElementById('kpi-grid');
+  g.innerHTML = '';
+  storeMetrics.slice(0, 8).forEach(m => {
+    const d = storeData[m.key];
+    const p = pct(d.target, d.actual);
+    const r = rem(d.target, d.actual);
+    g.innerHTML += `<div class="kpi-card">
+      <div class="kpi-icon" style="background:${m.bg};font-size:18px">${m.icon}</div>
+      <div class="kpi-label">${m.label}</div>
+      <div class="kpi-val">${d.actual || '—'}</div>
+      ${d.target ? `<div class="kpi-sub">من ${d.target}</div>` : ''}
+      ${d.target ? `<div class="kpi-bar"><div class="kpi-fill" style="width:${p}%;background:${fillColor(p)}"></div></div>` : ''}
+      ${d.target ? `<span class="pill ${pillClass(p)}">${p}% ${r}</span>` : ''}
+    </div>`;
+  });
+}
+
+function renderStoreTable() {
+  const tb = document.getElementById('store-tbody');
+  tb.innerHTML = '';
+  storeMetrics.forEach(m => {
+    const d = storeData[m.key];
+    const p = pct(d.target, d.actual);
+    const r = rem(d.target, d.actual);
+    tb.innerHTML += `<tr>
+      <td class="td-metric">${m.icon} ${m.label}</td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.target}" onchange="storeData['${m.key}'].target=this.value;refresh()"></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.actual}" onchange="storeData['${m.key}'].actual=this.value;refresh()"></td>
+      <td style="font-size:12px;color:${r==='✓ مكتمل'?'#027a48':r==='—'?'#98a2b3':'#b54708'};font-weight:500">${r}</td>
+      <td>
+        <div class="prog-wrap">
+          <div class="prog-bar"><div class="prog-fill" style="width:${p}%;background:${fillColor(p)}"></div></div>
+          <div class="prog-pct">${p}%</div>
+        </div>
+      </td>
+      <td><input class="cell-input wide" type="text" placeholder="—" value="${d.note}" onchange="storeData['${m.key}'].note=this.value"></td>
+    </tr>`;
+  });
+}
+
+function renderEmpTable() {
+  const tb = document.getElementById('emp-tbody');
+  tb.innerHTML = '';
+  employees.forEach(emp => {
+    const d = empData[emp.name];
+    const p = pct(d.target, d.actual);
+    const r = rem(d.target, d.actual);
+    tb.innerHTML += `<tr>
+      <td>
+        <div class="emp-cell">
+          <div class="avatar" style="background:${emp.bg};color:${emp.color}">${initials(emp.name)}</div>
+          <span style="font-size:12px;font-weight:500">${emp.name}</span>
+        </div>
+      </td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.target}" onchange="empData['${emp.name}'].target=this.value;refresh()"></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.actual}" onchange="empData['${emp.name}'].actual=this.value;refresh()"></td>
+      <td>
+        <div class="prog-wrap">
+          <div class="prog-bar"><div class="prog-fill" style="width:${p}%;background:${fillColor(p)}"></div></div>
+          <div class="prog-pct" style="font-size:11px">${r}</div>
+        </div>
+      </td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.upt}" onchange="empData['${emp.name}'].upt=this.value" style="width:60px"></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.xno}" onchange="empData['${emp.name}'].xno=this.value" style="width:60px"></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.calls}" onchange="empData['${emp.name}'].calls=this.value" style="width:60px"></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.surveys}" onchange="empData['${emp.name}'].surveys=this.value" style="width:60px"></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.flavour}" onchange="empData['${emp.name}'].flavour=this.value" style="width:60px"></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.podcast}" onchange="empData['${emp.name}'].podcast=this.value" style="width:60px"></td>
+    </tr>`;
+  });
+}
+
+function renderMonthly() {
+  const stb = document.getElementById('monthly-store-tbody');
+  stb.innerHTML = '';
+  storeMetrics.forEach(m => {
+    stb.innerHTML += `<tr>
+      <td class="td-metric">${m.icon} ${m.label}</td>
+      <td><input class="cell-input" type="number" placeholder="—"></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${storeData[m.key].actual||''}"></td>
+      <td style="font-size:12px;color:var(--text2)">—</td>
+      <td><div class="prog-wrap"><div class="prog-bar"><div class="prog-fill" style="width:0%;background:#17b26a"></div></div><div class="prog-pct">0%</div></div></td>
+    </tr>`;
+  });
+  const etb = document.getElementById('monthly-emp-tbody');
+  etb.innerHTML = '';
+  employees.forEach(emp => {
+    const d = empData[emp.name];
+    etb.innerHTML += `<tr>
+      <td><div class="emp-cell"><div class="avatar" style="background:${emp.bg};color:${emp.color}">${initials(emp.name)}</div><span style="font-size:12px;font-weight:500">${emp.name}</span></div></td>
+      <td><input class="cell-input" type="number" placeholder="—"></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.actual||''}"></td>
+      <td><div class="prog-wrap"><div class="prog-bar"><div class="prog-fill" style="width:0%;background:#17b26a"></div></div><div class="prog-pct">0%</div></div></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.upt||''}" style="width:60px"></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.calls||''}" style="width:60px"></td>
+      <td><input class="cell-input" type="number" placeholder="—" value="${d.surveys||''}" style="width:60px"></td>
+    </tr>`;
+  });
+}
+
+function refresh() { renderKPI(); renderStoreTable(); renderEmpTable(); renderMonthly(); }
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'history') loadHistory();
+}
+
+function addAction() {
+  const tb = document.getElementById('action-tbody');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><input class="act-input" placeholder="أضف إجراءً..."></td><td><input class="act-input" placeholder="المسؤول"></td><td><input class="act-input" type="date"></td>`;
+  tb.appendChild(tr);
+}
+
+function setSyncStatus(state) {
+  const dot = document.getElementById('sync-dot');
+  const txt = document.getElementById('sync-text');
+  dot.className = 'sync-dot';
+  if (state === 'syncing') { dot.classList.add('syncing'); txt.textContent = 'جاري الحفظ...'; }
+  else if (state === 'synced') { dot.classList.add('synced'); txt.textContent = 'تم الحفظ ✓'; }
+  else { txt.textContent = 'غير متصل'; }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+async function saveAll() {
+  const date = document.getElementById('f-date').value;
+  const manager = document.getElementById('f-manager').value;
+  const shift = document.getElementById('f-shift').value;
+  if (!date) { showToast('⚠️ الرجاء اختيار التاريخ'); return; }
+  setSyncStatus('syncing');
+  const rows = [];
+
+  // Store summary rows
+  storeMetrics.forEach(m => {
+    const d = storeData[m.key];
+    rows.push([date, shift, manager, 'Store', m.label, d.target, d.actual, d.note || '']);
+  });
+
+  // Employee rows
+  employees.forEach(emp => {
+    const d = empData[emp.name];
+    rows.push([date, shift, manager, 'Employee', emp.name, d.target, d.actual, d.upt, d.xno, d.calls, d.surveys, d.flavour, d.podcast]);
+  });
+
+  // Shift 2
+  ['2am','4am','6am'].forEach(t => {
+    const qty = document.getElementById(`s2-${t}-qty`)?.value || '';
+    const val = document.getElementById(`s2-${t}-val`)?.value || '';
+    const note = document.getElementById(`s2-${t}-note`)?.value || '';
+    if (qty || val) rows.push([date, 'الوردية الثانية', document.getElementById('s2-resp').value, 'Shift2', t, qty, val, note]);
+  });
+
+  // Closing shift
+  ['2am','4am','6am'].forEach(t => {
+    const qty = document.getElementById(`sc-${t}-qty`)?.value || '';
+    const rem2 = document.getElementById(`sc-${t}-rem`)?.value || '';
+    const val = document.getElementById(`sc-${t}-val`)?.value || '';
+    if (qty || val) rows.push([date, 'الإغلاق', document.getElementById('sc-resp').value, 'Closing', t, qty, rem2, val]);
+  });
+
+  // Action plan
+  document.querySelectorAll('#action-tbody tr').forEach(tr => {
+    const inputs = tr.querySelectorAll('input');
+    const action = inputs[0]?.value || '';
+    const resp = inputs[1]?.value || '';
+    const deadline = inputs[2]?.value || '';
+    if (action) rows.push([date, shift, manager, 'Action', action, resp, deadline]);
+  });
+
+  try {
+    await fetch(SHEET_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'saveAll', rows })
+    });
+    setSyncStatus('synced');
+    showToast('✅ تم الحفظ في Google Sheets بنجاح!');
+    setTimeout(() => setSyncStatus(''), 5000);
+  } catch (e) {
+    setSyncStatus('');
+    showToast('❌ خطأ في الاتصال، تحقق من الإنترنت');
+  }
+}
+
+async function loadHistory() {
+  const tb = document.getElementById('history-tbody');
+  tb.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text3)">⏳ جاري التحميل...</td></tr>';
+  try {
+    const res = await fetch(SHEET_URL + '?sheet=Data');
+    const json = await res.json();
+    const rows = json.data || [];
+    if (rows.length <= 1) {
+      tb.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text3)">لا توجد بيانات بعد</td></tr>';
+      return;
+    }
+    const shiftFilter = document.getElementById('hist-shift-filter').value;
+    const monthFilter = document.getElementById('hist-month').value;
+    const filtered = rows.slice(1).filter(r => {
+      if (r[3] !== 'Store') return false;
+      if (shiftFilter && r[1] !== shiftFilter) return false;
+      if (monthFilter && !String(r[0]).startsWith(monthFilter)) return false;
+      return true;
+    });
+    if (!filtered.length) {
+      tb.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text3)">لا توجد نتائج</td></tr>';
+      return;
+    }
+    const byDate = {};
+    filtered.forEach(r => {
+      const key = r[0]+r[1];
+      if (!byDate[key]) byDate[key] = { date: r[0], shift: r[1], manager: r[2], data: {} };
+      byDate[key].data[r[4]] = { target: r[5], actual: r[6] };
+    });
+    tb.innerHTML = '';
+    Object.values(byDate).reverse().forEach(entry => {
+      const sales = entry.data['قيمة المبيعات (SAR)'] || {};
+      const qty = entry.data['إجمالي الكمية المباعة'] || {};
+      const exp = entry.data['إجراء التجارب (XP)'] || {};
+      const calls = entry.data['المكالمات'] || {};
+      const surveys = entry.data['استبيانات التجارب'] || {};
+      const sp = pct(sales.target, sales.actual);
+      tb.innerHTML += `<tr>
+        <td style="font-weight:500">${entry.date}</td>
+        <td><span class="hist-badge pill-gray">${entry.shift}</span></td>
+        <td>${entry.manager || '—'}</td>
+        <td>${sales.actual ? Number(sales.actual).toLocaleString() + ' SAR' : '—'} <span class="pill ${pillClass(sp)}" style="font-size:10px">${sp}%</span></td>
+        <td>${qty.actual || '—'}</td>
+        <td>${exp.actual || '—'}</td>
+        <td>${calls.actual || '—'}</td>
+        <td>${surveys.actual || '—'}</td>
+      </tr>`;
+    });
+  } catch(e) {
+    tb.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:#d92d20">❌ تعذر تحميل البيانات</td></tr>';
+  }
+}
+
+// Init
+document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+const m = new Date(); document.getElementById('hist-month').value = `${m.getFullYear()}-${String(m.getMonth()+1).padStart(2,'0')}`;
+refresh();
+</script>
+</body>
+</html>
